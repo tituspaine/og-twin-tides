@@ -2,7 +2,7 @@
 
 [Play in a browser](https://og-twin-tides.tituspainework.workers.dev/) · [OG Games](https://oggames.orendrix.com/#game/twin-tides)
 
-Guide two little fish through 24 reefs. One follows your swipe while the other mirrors it. Can you bring them home in the fewest moves?
+Guide two fish across 48 reefs. Navigate jets and whirlpools, collect pearls and adapt when the mirror switches from horizontal to vertical.
 
 ## How to play
 

@@ -54,7 +54,7 @@ h1{font-size:26px}button{padding:0 8px;min-height:40px}#guide{font-size:13px}
 <link rel="manifest" href="/app.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<meta name="description" content="Guide two little fish through 24 reefs. One follows your swipe while the other mirrors it. Can you bring them home in the fewest moves?">
+<meta name="description" content="Guide two fish across 48 reefs. Navigate jets and whirlpools, collect pearls and adapt when the mirror switches from horizontal to vertical.">
 <link rel="author" href="https://og-twin-tides.tituspainework.workers.dev/source/">
 <script src="/install.js" defer></script>
 </head>
@@ -74,7 +74,9 @@ const $=s=>document.getElementById(s),pad=[...document.querySelectorAll('.pad bu
 const cv=$('board'),ctx=cv.getContext('2d'),modal=$('modal'),sz=960;
 const ocean=['Sunlit Shoals','Coral Gardens','The Blue Caves','Midnight Reef'];
 const names=['First light','The shallows','Quiet inlet','Sea grass','Clamshell','Driftwood','Fire coral','Seahorse bend','Sea fan','Pink arches','The nursery','Mango bay','Limestone','Moon gate','Cold stream','Hidden pool','Blue grotto','Underpass','Deepwater','Silent current','Starlit passage','Last lantern','Mirror lake','Coming home'];
-const arrows=['←','↑','↓','→'],dx=[-1,0,0,1],dy=[0,-1,1,0],TOTAL=24;
+const arrows=['←','↑','↓','→'],dx=[-1,0,0,1],dy=[0,-1,1,0],TOTAL=48;
+ocean.push('Jetstream','Whirlpool Bay','Pearl Atoll','Turnwater');
+names.push('First jet','Sea breeze','Two drifts','Crossways','Blue current','Outer shelf','Eddy pair','Deep link','Coral rift','Half a swirl','New passage','Twin tunnels','One pearl','Star shells','Divers','Little treasure','Sunken cove','Sea chest','North and south','Backwash','Glimmer','Thread the reef','Inversion','Safe harbor');
 let best={},chosen=0,last=0,audio,sound=false;
 try{const data=JSON.parse(localStorage.getItem('tides-v1')||'{}');best=data.best||{};last=data.last|0;sound=!!data.sound}catch{}
 function save(){try{localStorage.setItem('tides-v1',JSON.stringify({best,last,sound}))}catch{}}
@@ -89,13 +91,22 @@ function random(seed){let v=seed|0;return ()=>((v=Math.imul(1664525,v)+101390422
 // The orange fish follows your current. Its blue companion reflects horizontally.
 function step(g,start,d){
  const n=g.n,slide=(i,sign)=>{
-  const x=i%n+dx[d]*sign,y=Math.floor(i/n)+dy[d],j=x+y*n;
-  return x<0||y<0||x>=n||y>=n||g.rock.has(j)?i:j;
+  const x=i%n+dx[d]*(g.flip?1:sign),y=Math.floor(i/n)+dy[d]*(g.flip?sign:1),j=x+y*n;
+  if(x<0||y<0||x>=n||y>=n||g.rock.has(j))return i;
+  if(g.tunnel?.includes(j))return g.tunnel.find(v=>v!==j);
+  if(g.jet?.[j]!=null)return j+dx[g.jet[j]]+n*dy[g.jet[j]];
+  return j;
  };
  let a=slide(start[0],1),b=slide(start[1],-1);
- return a===b?start:[a,b];
+ if(a===b)return start;
+ if(g.pearls?.length){
+  let mask=start[2]||0;
+  g.pearls.forEach((p,i)=>{if(p===a||p===b)mask|=1<<i});
+  return [a,b,mask];
+ }
+ return [a,b];
 }
-function same(a,b){return a[0]===b[0]&&a[1]===b[1]}
+function same(a,b){return a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2]}
 // Breadth-first search returns a shortest route to each reachable pair.
 function paths(g,start,goal=null){
  const q=[{p:start,path:''}],seen=new Set([String(start)]);
@@ -108,9 +119,39 @@ function paths(g,start,goal=null){
  }
  return goal?null:q;
 }
+const extra=[
+{"n":5,"rock":[16,24],"start":[17,23],"jet":{"9":0,"13":3},"tunnel":[],"pearls":[],"flip":false,"goal":[1,3],"par":5},
+{"n":5,"rock":[4,5,10],"start":[16,9],"jet":{"11":1,"24":1},"tunnel":[],"pearls":[],"flip":false,"goal":[21,8],"par":7},
+{"n":6,"rock":[1,2,6,21,26,32],"start":[5,13],"jet":{"23":1,"33":1},"tunnel":[],"pearls":[],"flip":false,"goal":[22,29],"par":9},
+{"n":6,"rock":[0,11,12,23,25,29],"start":[31,17],"jet":{"3":2,"13":3,"32":3},"tunnel":[],"pearls":[],"flip":false,"goal":[6,22],"par":11},
+{"n":7,"rock":[9,10,14,19,22,25,26,27,48],"start":[35,8],"jet":{"18":0,"32":0,"39":3},"tunnel":[],"pearls":[],"flip":false,"goal":[34,5],"par":13},
+{"n":7,"rock":[4,6,13,21,24,29,48],"start":[32,27],"jet":{"10":0,"25":3,"44":3},"tunnel":[],"pearls":[],"flip":false,"goal":[0,23],"par":15},
+{"n":5,"rock":[],"start":[7,5],"jet":{"8":3,"15":1},"tunnel":[11,17],"pearls":[],"flip":false,"goal":[0,13],"par":7},
+{"n":5,"rock":[0,4,8],"start":[11,20],"jet":{"12":3,"23":3},"tunnel":[2,5],"pearls":[],"flip":false,"goal":[7,9],"par":9},
+{"n":6,"rock":[2,5,14,15,18,23],"start":[25,16],"jet":{"10":1,"22":2},"tunnel":[7,34],"pearls":[],"flip":false,"goal":[8,35],"par":11},
+{"n":6,"rock":[1,4,8,9,10,22,28,29],"start":[16,23],"jet":{"13":1,"25":0,"33":0},"tunnel":[30,26],"pearls":[],"flip":false,"goal":[0,12],"par":13},
+{"n":7,"rock":[5,11,13,21,27,35,36,40],"start":[16,10],"jet":{"22":1,"24":2,"37":2},"tunnel":[29,2],"pearls":[],"flip":false,"goal":[20,26],"par":15},
+{"n":7,"rock":[0,4,7,11,15,19,29,35],"start":[42,34],"jet":{"25":3,"30":3,"47":1},"tunnel":[43,24],"pearls":[],"flip":false,"goal":[44,3],"par":17},
+{"n":5,"rock":[1,3,5,10,14],"start":[22,15,0],"jet":{"17":0,"18":3},"tunnel":[],"pearls":[11],"flip":false,"goal":[23,24,1],"par":9},
+{"n":5,"rock":[4,7,12,23,24],"start":[22,1,0],"jet":{"10":1,"16":0},"tunnel":[2,0],"pearls":[20],"flip":false,"goal":[6,21,1],"par":11},
+{"n":6,"rock":[2,12,22,25],"start":[7,19,0],"jet":{"21":1,"28":0},"tunnel":[29,23],"pearls":[5,3],"flip":false,"goal":[11,32,3],"par":13},
+{"n":6,"rock":[0,4,7,13,18,21,25],"start":[34,27,0],"jet":{"3":0,"19":3,"31":0},"tunnel":[12,16],"pearls":[6,9],"flip":false,"goal":[24,26,3],"par":15},
+{"n":7,"rock":[14,19,27,30,35,43,45],"start":[48,10,0],"jet":{"22":1,"26":2,"46":3},"tunnel":[37,4],"pearls":[31,8],"flip":false,"goal":[7,9,3],"par":17},
+{"n":7,"rock":[4,7,9,15,37],"start":[46,29,0],"jet":{"10":1,"19":1,"42":3},"tunnel":[17,47],"pearls":[32,48],"flip":false,"goal":[0,2,3],"par":19},
+{"n":5,"rock":[6,11,18,24],"start":[9,20,0],"jet":{"7":2,"10":1},"tunnel":[],"pearls":[8],"flip":true,"goal":[0,23,1],"par":11},
+{"n":5,"rock":[3,10,11,13,24],"start":[22,18,0],"jet":{"12":1,"15":2},"tunnel":[9,17],"pearls":[0],"flip":true,"goal":[19,23,1],"par":13},
+{"n":6,"rock":[2,10,14,16,23,30,31],"start":[26,22,0],"jet":{"4":3,"25":1},"tunnel":[11,9],"pearls":[7,33],"flip":true,"goal":[15,3,3],"par":15},
+{"n":6,"rock":[4,6,7,16,19,31],"start":[18,30,0],"jet":{"20":1,"27":0,"28":3},"tunnel":[34,3],"pearls":[11,0],"flip":true,"goal":[23,17,3],"par":17},
+{"n":7,"rock":[6,14,28,36,47],"start":[37,2,0],"jet":{"9":3,"34":1,"44":3},"tunnel":[23,8],"pearls":[46,26],"flip":true,"goal":[20,21,3],"par":19},
+{"n":7,"rock":[10,13,17,25,26,30,33,34,42,44,45],"start":[21,27,0],"jet":{"3":0,"15":2,"32":2},"tunnel":[23,36],"pearls":[9,41],"flip":true,"goal":[7,40,3],"par":21},
+];
 const puzzles=new Map();
 function make(idx){
  if(puzzles.has(idx))return puzzles.get(idx);
+ if(idx>=24){
+  const spec=extra[idx-24],reef={...spec,rock:new Set(spec.rock)};
+  puzzles.set(idx,reef);return reef;
+ }
  if(idx===0)return {n:5,rock:new Set([0,4,10,14,21,23]),start:[16,18],goal:[6,8],par:2};
  const n=idx<6?5:idx<15?6:7,rnd=random(idx*87191+30),length=idx===24?14:3+Math.round(idx*.76);
  let pick;
@@ -131,12 +172,18 @@ let g,pos,historyStack,from,moved=0,faces=[1,-1],particles=[],won=false,tip=-1,w
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function hintOff(){tip=-1;for(let btn of pad)btn.removeAttribute('data-light')}
 function guide(){
+ if(chosen>=24){
+  const caught=g.pearls.filter((_,i)=>pos[2]&(1<<i)).length;
+  $('guide').textContent=(g.flip?'Blue mirrors up and down now. ':'')+(g.pearls.length?'Collect pearls '+caught+'/'+g.pearls.length+'. ':'')+
+   (g.tunnel?'Violet spirals link. ':'')+(Object.keys(g.jet).length?'Arrows push one extra tile.':'');
+  return;
+ }
  $('guide').innerHTML=chosen===0&&!historyStack.length?'<strong>Swipe up twice.</strong> Bring both fish to their matching rings at the same time.':chosen<=1?'Orange follows you. Blue mirrors left and right. Both swim up and down together.':'Match the two rings. Let a rock hold one fish still while the other swims.';
 }
 function update(){
  $('moves').textContent=historyStack.length;$('undo').disabled=!historyStack.length;
  $('par').textContent='Par '+g.par+(best[chosen]?'  ·  Best '+best[chosen]:'');
- $('level').textContent='Reef '+String(chosen+1).padStart(2,'0')+' / 24 · '+ocean[Math.floor(chosen/6)];
+ $('level').textContent='Reef '+String(chosen+1).padStart(2,'0')+' / 48 · '+ocean[Math.floor(chosen/6)];
  $('name').textContent=names[chosen];hintOff();
 }
 function load(idx){
@@ -148,11 +195,12 @@ function swim(d){
  const next=step(g,pos,d);hintOff();
  if(same(next,pos)){$('guide').textContent='That current is blocked. Try another direction.';pop(120);return}
  historyStack.push(pos);from=pos;pos=next;moved=performance.now();
- if(dx[d])faces=[dx[d],-dx[d]];
+ if(dx[d])faces=[dx[d],dx[d]*(g.flip?1:-1)];
  update();guide();pop(290+Math.random()*55);
  for(let j=0;j<2;j++)if(pos[j]===g.goal[j]&&pos[j]!==from[j]){
   let n=g.n;for(let k=0;k<17;k++)particles.push({x:pos[j]%n+.5,y:Math.floor(pos[j]/n)+.5,angle:k*2.4,start:moved,j});
  }
+ if(pos[0]===g.goal[0]&&pos[1]===g.goal[1]&&!same(pos,g.goal))$('guide').textContent='Collect every pearl before reaching both rings.';
  if(same(pos,g.goal)){
   won=true;const moves=historyStack.length;
   best[chosen]=Math.min(best[chosen]||Infinity,moves);save();update();pop(620);
@@ -177,13 +225,13 @@ function display(tag,title,copy,buttons){
 }
 function victory(){
  const count=Object.keys(best).length,perfect=historyStack.length===g.par,final=chosen===TOTAL-1;
- display(perfect?'Gold reef · Perfect route':'Reef complete',count===TOTAL&&final?'All reefs clear!':'Together again','<p>'+historyStack.length+' moves · Par '+g.par+' · Best '+best[chosen]+'</p><p>'+count+' of 24 reefs clear</p>',[['Replay',()=>load(chosen)],[final?'Reef map':'Next reef',final?showMap:()=>load(chosen+1)]]);
+ display(perfect?'Gold reef · Perfect route':'Reef complete',count===TOTAL&&final?'All reefs clear!':'Together again','<p>'+historyStack.length+' moves · Par '+g.par+' · Best '+best[chosen]+'</p><p>'+count+' of 48 reefs clear</p>',[['Replay',()=>load(chosen)],[final?'Reef map':'Next reef',final?showMap:()=>load(chosen+1)]]);
 }
 function showMap(){
  display('Twin Tides','Reef map','<p>Gold means you matched par. Teal marks a clear.</p><div class="levels"></div>',[['Back',()=>{if(won)victory()}]]);
  for(let i=0;i<TOTAL;i++){const b=document.createElement('button');b.textContent=i+1;b.title=names[i];if(i===chosen)b.setAttribute('aria-current','true');if(best[i])b.dataset.medal=best[i]===make(i).par?'2':'1';b.onclick=()=>load(i);modal.querySelector('.levels').append(b)}
 }
-$('how').onclick=()=>{if(!won)display('How to play','Two fish, one tide','<p>Move orange with a swipe, the arrow buttons or WASD. Blue swims the opposite way on horizontal moves. Vertical currents carry both fish together.</p><p>Rocks and edges can stop one fish. Use them to adjust your spacing. Land on both matching rings together. Orange has a diamond ring and blue a round one.</p><p>Z undoes a move, R restarts, H gives a hint. Take your time. Only moves count.</p>',[['Got it',()=>{}]])};
+$('how').onclick=()=>{if(!won)display('How to play','Two fish, one tide','<p>Move orange with a swipe, the arrow buttons or WASD. Blue swims the opposite way on horizontal moves. Vertical currents carry both fish together.</p><p>Rocks and edges can stop one fish. Use them to adjust your spacing. Land on both matching rings together. Orange has a diamond ring and blue a round one.</p><p>Z undoes a move, R restarts, H gives a hint. Reefs 25–48 add one-step arrow jets, linked violet spirals and pearls either fish can collect. In Turnwater, blue mirrors up and down instead of left and right.</p>',[['Got it',()=>{}]])};
 $('hint').onclick=hint;$('reset').onclick=()=>load(chosen);$('undo').onclick=undo;$('map').onclick=showMap;
 modal.oncancel=e=>{if(won){e.preventDefault();victory()}};
 pad.forEach((b,d)=>b.onclick=()=>swim(d));
@@ -228,14 +276,14 @@ let background;
 function drawReef(){
  const off=document.createElement('canvas');off.width=off.height=sz;
  const c=off.getContext('2d'),rnd=random(chosen+208),n=g.n,u=sz/n;
- const sea=c.createLinearGradient(0,0,sz*.75,sz);sea.addColorStop(0,['#19838e','#45837e','#176593','#4d4c91'][Math.floor(chosen/6)]);sea.addColorStop(1,'#062142');
+ const sea=c.createLinearGradient(0,0,sz*.75,sz);sea.addColorStop(0,['#19838e','#45837e','#176593','#4d4c91','#16789a','#66429a','#157878','#772e59'][Math.floor(chosen/6)]);sea.addColorStop(1,'#062142');
  c.fillStyle=sea;c.fillRect(0,0,sz,sz);
  c.scale(u,u);
  for(let i=0;i<n*n;i++){
   let x=i%n,y=Math.floor(i/n);c.save();c.translate(x+.5,y+.5);
   c.beginPath();c.roundRect(-.479,-.479,.958,.958,.17);c.fillStyle='#021a343a';c.fill();c.lineWidth=.012;c.strokeStyle='#b5ffff26';c.stroke();
   if(g.rock.has(i)){
-   const color=['#143952','#244061','#183969','#25274f'][Math.floor(chosen/6)];
+   const color=['#143952','#244061','#183969','#25274f'][Math.floor(chosen/6)%4];
    for(let j=0;j<4;j++){
     c.beginPath();c.roundRect(-.45+j*.023,-.34-j*.046,.90-.045*j,.85-.04*j,.26);
     c.fillStyle=['#00163480',color,'#477684','#608e96'][j];c.fill()
@@ -265,7 +313,26 @@ function draw(now){
   let x=(k*1.843+.16*Math.sin(t+k)+1)%n,y=n-((t*(.09+.04*(k%3))+k*1.26)%n);
   oval(x,y,.023,.026,'#b5fffb2e');oval(x-.005,y-.011,.009,.01,'#edffffa9')
  }
- g.goal.forEach((v,j)=>{
+ for(const [id,d] of Object.entries(g.jet||{})){
+  C.save();C.translate(id%n+.5,Math.floor(id/n)+.5);
+  C.rotate([Math.PI,-Math.PI/2,Math.PI/2,0][d]);
+  round(-.40,-.40,.80,.80,.18,'#41eed733');
+  shape('M -.31 -.085 L .055 -.085 .055 -.235 .35 0 .055 .235 .055 .085 -.31 .085 Z','#89fff0');
+  C.restore();
+ }
+ for(let id of g.tunnel||[]){
+  C.save();C.translate(id%n+.5,Math.floor(id/n)+.5);C.rotate(t);
+  oval(0,0,.39,.39,'#4e1d96');C.strokeStyle='#eda5ff';C.lineWidth=.064;C.beginPath();
+  for(let j=0;j<51;j++){const a=.215*j,r=.05+j*.006;C.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+  C.stroke();C.restore();
+ }
+ (g.pearls||[]).forEach((id,i)=>{
+  if(pos[2]&(1<<i))return;
+  const x=id%n+.5,y=Math.floor(id/n)+.5;
+  oval(x,y,.33,.33,'#ffd77f3d');oval(x,y,.23,.23,grad(x,y-.16,x,y+.23,'#fffdf3','#dc8d42'));
+  oval(x-.06,y-.06,.084,.084,'#fff');
+ });
+ g.goal.slice(0,2).forEach((v,j)=>{
   C.save();C.translate(v%n+.5,Math.floor(v/n)+.5);
   const color=j?'#73eeff':'#ffc261',s=.302+Math.sin(t*3)*.022;
   if(!j)C.rotate(Math.PI/4);
